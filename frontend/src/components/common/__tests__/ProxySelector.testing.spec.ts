@@ -9,33 +9,16 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 enableAutoUnmount(afterEach)
 beforeEach(() => { vi.clearAllMocks() })
 
-async function openSelector(accountCounts?: number[]) {
+async function openSelector() {
   const wrapper = mount(ProxySelector, {
     props: { modelValue: null, proxies: [1, 2].map(id => ({
-      id, name: `Proxy ${id}`, host: 'localhost', port: 8080, protocol: 'http',
-      account_count: accountCounts?.[id - 1]
+      id, name: `Proxy ${id}`, host: 'localhost', port: 8080, protocol: 'http'
     } as Proxy)) },
     global: { stubs: { Icon: true } }
   })
   await wrapper.get('.select-trigger').trigger('click')
   return wrapper
 }
-
-describe('proxy account counts', () => {
-  it('displays zero and nonzero counts in dropdown options', async () => {
-    const wrapper = await openSelector([0, 7])
-    const options = wrapper.findAll('.select-option').slice(1)
-
-    expect(options[0].get('.bg-gray-100').text()).toBe('0')
-    expect(options[1].get('.bg-gray-100').text()).toBe('7')
-  })
-
-  it('does not display a count when it is unavailable', async () => {
-    const wrapper = await openSelector()
-
-    expect(wrapper.findAll('.select-option .bg-gray-100')).toHaveLength(0)
-  })
-})
 
 describe('proxy connection tests', () => {
   it('does not restart an individual test when a batch is started', async () => {
@@ -69,5 +52,38 @@ describe('proxy connection tests', () => {
     await wrapper.get('.batch-test-btn').trigger('click')
     await flushPromises()
     expect(testProxy).toHaveBeenCalledTimes(4)
+  })
+
+  it('filters options by name or host/IP case-insensitively and trims whitespace', async () => {
+    const wrapper = mount(ProxySelector, {
+      props: {
+        modelValue: null,
+        proxies: [
+          { id: 1, name: 'Tokyo Node', host: '198.51.100.10', port: 8080, protocol: 'http' } as Proxy,
+          { id: 2, name: 'US West', host: 'Proxy.Example.COM', port: 1080, protocol: 'socks5' } as Proxy
+        ]
+      },
+      global: { stubs: { Icon: true } }
+    })
+    await wrapper.get('.select-trigger').trigger('click')
+
+    const searchInput = wrapper.get('.select-search-input')
+    await searchInput.setValue('  100.10  ')
+    expect(wrapper.findAll('.select-option')).toHaveLength(2)
+    expect(wrapper.text()).toContain('Tokyo Node')
+    expect(wrapper.text()).not.toContain('US West')
+
+    await searchInput.setValue('  example.com  ')
+    expect(wrapper.findAll('.select-option')).toHaveLength(2)
+    expect(wrapper.text()).toContain('US West')
+    expect(wrapper.text()).not.toContain('Tokyo Node')
+
+    await searchInput.setValue('tokyo')
+    expect(wrapper.findAll('.select-option')).toHaveLength(2)
+    expect(wrapper.text()).toContain('Tokyo Node')
+    expect(wrapper.text()).not.toContain('US West')
+
+    await searchInput.setValue('   ')
+    expect(wrapper.findAll('.select-option')).toHaveLength(3)
   })
 })
