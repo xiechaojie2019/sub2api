@@ -97,7 +97,16 @@ func buildProxyKey(protocol, host string, port int, username, password string) s
 	return fmt.Sprintf("%s|%s|%d|%s|%s", strings.TrimSpace(protocol), strings.TrimSpace(host), port, strings.TrimSpace(username), strings.TrimSpace(password))
 }
 
+// accountExportDisabled 本部署永久禁用账号导出:导出内容包含账号完整凭据,属高危数据
+// 外泄通道。即使绕过前端直接调用 API 也一律拒绝;如确需恢复,改为 false 前请先评估风险。
+const accountExportDisabled = true
+
 func (h *AccountHandler) ExportData(c *gin.Context) {
+	if accountExportDisabled {
+		response.Forbidden(c, "account data export is disabled in this deployment")
+		return
+	}
+
 	ctx := c.Request.Context()
 
 	selectedIDs, err := parseAccountIDs(c)

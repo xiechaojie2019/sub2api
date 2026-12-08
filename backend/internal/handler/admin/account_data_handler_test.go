@@ -74,189 +74,35 @@ func setupAccountDataRouter() (*gin.Engine, *stubAdminService) {
 	return router, adminSvc
 }
 
-func TestExportDataIncludesSecrets(t *testing.T) {
+// TestExportDataDisabled 验证账号导出已被本部署永久禁用(导出含完整凭据,属高危外泄通道):
+// 无论带何种参数,接口一律返回 403 且不触达账号查询。若该测试失败,说明导出守卫被移除,
+// 需重新评估是否恢复导出能力。
+func TestExportDataDisabled(t *testing.T) {
 	router, adminSvc := setupAccountDataRouter()
-
-	proxyID := int64(11)
-	adminSvc.proxies = []service.Proxy{
-		{
-			ID:       proxyID,
-			Name:     "proxy",
-			Protocol: "http",
-			Host:     "127.0.0.1",
-			Port:     8080,
-			Username: "user",
-			Password: "pass",
-			Status:   service.StatusActive,
-		},
-		{
-			ID:       12,
-			Name:     "orphan",
-			Protocol: "https",
-			Host:     "10.0.0.1",
-			Port:     443,
-			Username: "o",
-			Password: "p",
-			Status:   service.StatusActive,
-		},
-	}
 	adminSvc.accounts = []service.Account{
 		{
-			ID:          21,
-			Name:        "account",
-			Platform:    service.PlatformOpenAI,
-			Type:        service.AccountTypeOAuth,
-			Credentials: map[string]any{"token": "secret"},
-			Extra:       map[string]any{"note": "x"},
-			ProxyID:     &proxyID,
-			Concurrency: 3,
-			Priority:    50,
-			Status:      service.StatusDisabled,
-		},
-	}
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts/data", nil)
-	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusOK, rec.Code)
-
-	var resp dataResponse
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-	require.Equal(t, 0, resp.Code)
-	require.Empty(t, resp.Data.Type)
-	require.Equal(t, 0, resp.Data.Version)
-	require.Len(t, resp.Data.Proxies, 1)
-	require.Equal(t, "pass", resp.Data.Proxies[0].Password)
-	require.Len(t, resp.Data.Accounts, 1)
-	require.Equal(t, "secret", resp.Data.Accounts[0].Credentials["token"])
-}
-
-func TestExportDataWithoutProxies(t *testing.T) {
-	router, adminSvc := setupAccountDataRouter()
-
-	proxyID := int64(11)
-	adminSvc.proxies = []service.Proxy{
-		{
-			ID:       proxyID,
-			Name:     "proxy",
-			Protocol: "http",
-			Host:     "127.0.0.1",
-			Port:     8080,
-			Username: "user",
-			Password: "pass",
-			Status:   service.StatusActive,
-		},
-	}
-	adminSvc.accounts = []service.Account{
-		{
-			ID:          21,
-			Name:        "account",
-			Platform:    service.PlatformOpenAI,
-			Type:        service.AccountTypeOAuth,
-			Credentials: map[string]any{"token": "secret"},
-			ProxyID:     &proxyID,
-			Concurrency: 3,
-			Priority:    50,
-			Status:      service.StatusDisabled,
-		},
-	}
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts/data?include_proxies=false", nil)
-	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusOK, rec.Code)
-
-	var resp dataResponse
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-	require.Equal(t, 0, resp.Code)
-	require.Len(t, resp.Data.Proxies, 0)
-	require.Len(t, resp.Data.Accounts, 1)
-	require.Nil(t, resp.Data.Accounts[0].ProxyKey)
-}
-
-// TestExportDataExcludesSparkShadow 验证外审第5轮 P1/P2:导出时排除 spark 影子账号
-// (影子无凭据、导入侧强制 credentials 非空,混入会产出无法还原的坏备份),并透出跳过计数。
-func TestExportDataExcludesSparkShadow(t *testing.T) {
-	router, adminSvc := setupAccountDataRouter()
-
-	parentID := int64(21)
-	adminSvc.accounts = []service.Account{
-		{
-			ID:          parentID,
-			Name:        "mother",
+			ID:          1,
+			Name:        "acc-1",
 			Platform:    service.PlatformOpenAI,
 			Type:        service.AccountTypeOAuth,
 			Credentials: map[string]any{"token": "secret"},
 			Status:      service.StatusActive,
 		},
-		{
-			ID:              22,
-			Name:            "mother (Spark)",
-			Platform:        service.PlatformOpenAI,
-			Type:            service.AccountTypeOAuth,
-			Credentials:     map[string]any{}, // 影子恒空凭据
-			ParentAccountID: &parentID,        // 影子标记
-			QuotaDimension:  service.QuotaDimensionSpark,
-			Status:          service.StatusActive,
-		},
 	}
 
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts/data?include_proxies=false", nil)
-	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusOK, rec.Code)
-
-	var resp dataResponse
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-	require.Equal(t, 0, resp.Code)
-	require.Len(t, resp.Data.Accounts, 1, "影子应被排除,仅导出母账号")
-	require.Equal(t, "mother", resp.Data.Accounts[0].Name)
-	require.Equal(t, 1, resp.Data.SkippedShadows, "跳过的影子数量应透出")
-}
-
-func TestExportDataPassesAccountFiltersAndSort(t *testing.T) {
-	router, adminSvc := setupAccountDataRouter()
-	adminSvc.accounts = []service.Account{
-		{ID: 1, Name: "acc-1", Status: service.StatusActive},
+	for _, query := range []string{
+		"",
+		"?include_proxies=true",
+		"?ids=1&include_proxies=true",
+		"?platform=openai&search=keyword&sort_by=priority&sort_order=desc",
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/accounts/data"+query, nil)
+		router.ServeHTTP(rec, req)
+		require.Equal(t, http.StatusForbidden, rec.Code, "query=%q 应被拒绝", query)
+		require.Contains(t, rec.Body.String(), "disabled", "query=%q 应明确提示导出已禁用", query)
 	}
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(
-		http.MethodGet,
-		"/api/v1/admin/accounts/data?platform=openai&type=oauth&status=active&group=12&privacy_mode=blocked&search=keyword&sort_by=priority&sort_order=desc",
-		nil,
-	)
-	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusOK, rec.Code)
-
-	require.Equal(t, 1, adminSvc.lastListAccounts.calls)
-	require.Equal(t, "openai", adminSvc.lastListAccounts.platform)
-	require.Equal(t, "oauth", adminSvc.lastListAccounts.accountType)
-	require.Equal(t, "active", adminSvc.lastListAccounts.status)
-	require.Equal(t, int64(12), adminSvc.lastListAccounts.groupID)
-	require.Equal(t, "blocked", adminSvc.lastListAccounts.privacyMode)
-	require.Equal(t, "keyword", adminSvc.lastListAccounts.search)
-	require.Equal(t, "priority", adminSvc.lastListAccounts.sortBy)
-	require.Equal(t, "desc", adminSvc.lastListAccounts.sortOrder)
-}
-
-func TestExportDataSelectedIDsOverrideFilters(t *testing.T) {
-	router, adminSvc := setupAccountDataRouter()
-
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(
-		http.MethodGet,
-		"/api/v1/admin/accounts/data?ids=1,2&platform=openai&search=keyword&sort_by=priority&sort_order=desc",
-		nil,
-	)
-	router.ServeHTTP(rec, req)
-	require.Equal(t, http.StatusOK, rec.Code)
-
-	var resp dataResponse
-	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &resp))
-	require.Equal(t, 0, resp.Code)
-	require.Len(t, resp.Data.Accounts, 2)
-	require.Equal(t, 0, adminSvc.lastListAccounts.calls)
+	require.Zero(t, adminSvc.lastListAccounts.calls, "禁用态不应触达账号查询")
 }
 
 func TestImportDataReusesProxyAndSkipsDefaultGroup(t *testing.T) {
