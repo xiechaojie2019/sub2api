@@ -1361,7 +1361,7 @@ func prepareUsageLogInsert(log *service.UsageLog) usageLogInsertPrepared {
 		args: []any{
 			log.UserID,
 			log.APIKeyID,
-			log.AccountID,
+			sql.NullInt64{Int64: log.AccountID, Valid: log.AccountID != 0},
 			requestIDArg,
 			log.Model,
 			nullString(&requestedModel),

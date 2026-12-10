@@ -464,7 +464,7 @@ func scanUsageLog(scanner interface{ Scan(...any) error }, extraDest ...any) (*s
 		id                        int64
 		userID                    int64
 		apiKeyID                  int64
-		accountID                 int64
+		accountID                 sql.NullInt64
 		requestID                 sql.NullString
 		model                     string
 		requestedModel            sql.NullString
@@ -604,7 +604,7 @@ func scanUsageLog(scanner interface{ Scan(...any) error }, extraDest ...any) (*s
 		ID:                        id,
 		UserID:                    userID,
 		APIKeyID:                  apiKeyID,
-		AccountID:                 accountID,
+		AccountID:                 accountID.Int64,
 		Model:                     model,
 		RequestedModel:            coalesceTrimmedString(requestedModel, model),
 		InputTokens:               inputTokens,

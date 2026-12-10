@@ -13,6 +13,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/handler"
 	"github.com/Wei-Shaw/sub2api/internal/securityaudit"
 	servermiddleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
+	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/require"
 )
@@ -25,6 +26,12 @@ func TestEveryGatewayPOSTRouteIsClassifiedForPromptAuditCoverage(t *testing.T) {
 	actual := map[string]struct{}{}
 	for _, match := range matches {
 		actual[match[1]] = struct{}{}
+	}
+	// The video charge path is registered from a shared constant.
+	for _, route := range newGatewayRoutesTestRouter().Routes() {
+		if route.Method == http.MethodPost && route.Path == service.VideoChargeEndpoint {
+			actual[route.Path] = struct{}{}
+		}
 	}
 
 	audited := map[string][]string{
@@ -57,6 +64,7 @@ func TestEveryGatewayPOSTRouteIsClassifiedForPromptAuditCoverage(t *testing.T) {
 		"/images/batches/:id/cancel": "control-plane cancellation with no user prompt",
 		"/stt":                       "speech transcription is not a text-generation prompt",
 		"/custom-voices":             "voice profile management has no model prompt",
+		service.VideoChargeEndpoint:  "usage settlement for externally generated video has no prompt",
 	}
 
 	unclassified := make([]string, 0)

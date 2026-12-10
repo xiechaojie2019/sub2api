@@ -118,6 +118,23 @@ func (c *UsageBillingLaneCombiner) ReleaseBatchImageBalance(ctx context.Context,
 	return c.repo.ReleaseBatchImageBalance(ctx, cmd)
 }
 
+// Video charge settlement writes the debit, usage log and receipt in one transaction.
+func (c *UsageBillingLaneCombiner) GetVideoCharge(ctx context.Context, requestID string, apiKeyID int64, fingerprint string) (*VideoChargeReceipt, error) {
+	repo, ok := c.repo.(videoChargeRepository)
+	if !ok {
+		return nil, errVideoChargeUnavailable
+	}
+	return repo.GetVideoCharge(ctx, requestID, apiKeyID, fingerprint)
+}
+
+func (c *UsageBillingLaneCombiner) ApplyVideoCharge(ctx context.Context, charge *VideoChargeCommand) (*VideoChargeReceipt, bool, error) {
+	repo, ok := c.repo.(videoChargeRepository)
+	if !ok {
+		return nil, false, errVideoChargeUnavailable
+	}
+	return repo.ApplyVideoCharge(ctx, charge)
+}
+
 // Stop 拒收新命令（之后的 Apply 直接调用底层仓储），并等待所有通道结算完已排队的命令。可重复调用。
 func (c *UsageBillingLaneCombiner) Stop() {
 	if c == nil {

@@ -211,6 +211,9 @@ func RegisterGatewayRoutes(
 	gateway.Use(gin.HandlerFunc(apiKeyAuth))
 	gateway.Use(usageBodyCapture)
 	gateway.GET("/sub2api/billing", h.Gateway.KeyBillingInfo)
+	// ChargeVideo checks for a stored receipt before applying current model and
+	// billing policies to new charges. Native group admission is in the handler.
+	gateway.POST(strings.TrimPrefix(service.VideoChargeEndpoint, gateway.BasePath()), rejectConflictingFields, h.OpenAIGateway.ChargeVideo)
 	gateway.Use(groupModelAllowlist)
 	gateway.Use(rejectConflictingFields)
 	gateway.Use(compositeTarget)
