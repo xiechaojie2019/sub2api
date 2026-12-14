@@ -65,9 +65,9 @@ func (s *OpenAIGatewayService) ChargeVideo(ctx context.Context, key *APIKey, sub
 	if input.DurationSeconds <= 0 || input.DurationSeconds > math.MaxInt32 {
 		return nil, infraerrors.BadRequest("INVALID_VIDEO_DURATION", "duration_seconds must be a positive integer no greater than 2147483647")
 	}
-	resolution, ok := LookupVideoBillingResolution(input.Resolution)
+	resolution, ok := lookupVideoChargeResolution(input.Resolution)
 	if !ok {
-		return nil, infraerrors.BadRequest("INVALID_VIDEO_RESOLUTION", "resolution must be 480p, 720p, or 1080p")
+		return nil, infraerrors.BadRequest("INVALID_VIDEO_RESOLUTION", "resolution must be 100p, 480p, 720p, or 1080p")
 	}
 
 	repo, ok := s.usageBillingRepo.(videoChargeRepository)
@@ -155,6 +155,13 @@ func validVideoChargeIdempotencyKey(key string) bool {
 	return true
 }
 
+func lookupVideoChargeResolution(resolution string) (string, bool) {
+	if strings.EqualFold(strings.TrimSpace(resolution), "100p") {
+		return "100p", true
+	}
+	return LookupVideoBillingResolution(resolution)
+}
+
 // Explicit resolution tiers are required for local charges. Generic default
 // prices and video provider fallback prices do not identify a resolution tier.
 func videoChargeUnitPrice(pricing *ResolvedPricing, resolution string) (float64, bool) {
@@ -162,7 +169,7 @@ func videoChargeUnitPrice(pricing *ResolvedPricing, resolution string) (float64,
 		return 0, false
 	}
 	for _, tier := range pricing.RequestTiers {
-		if name, ok := LookupVideoBillingResolution(tier.TierLabel); ok && name == resolution && tier.PerRequestPrice != nil {
+		if name, ok := lookupVideoChargeResolution(tier.TierLabel); ok && name == resolution && tier.PerRequestPrice != nil {
 			price := *tier.PerRequestPrice
 			return price, price > 0 && !math.IsInf(price, 0)
 		}

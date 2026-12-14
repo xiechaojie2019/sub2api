@@ -10,7 +10,7 @@ Send a JSON object and one `Idempotency-Key` header. Use a different key for eac
 | --- | --- |
 | `model` | Model that generated the video. Use the model name configured for billing. |
 | `duration_seconds` | Completed video duration as a positive integer, up to 2,147,483,647. |
-| `resolution` | Billing tier `480p`, `720p`, or `1080p`. |
+| `resolution` | Billing tier `100p`, `480p`, `720p`, or `1080p`. |
 
 ```bash
 curl https://sub2api.example.com/v1/sub2api/video/charges \

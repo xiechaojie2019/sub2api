@@ -31,12 +31,16 @@ func TestChargeVideoUsesConfiguredResolutionAndDuration(t *testing.T) {
 	lanes := NewUsageBillingLaneCombiner(repo)
 	svc := &OpenAIGatewayService{usageBillingRepo: ProvideUsageBillingRepository(lanes), resolver: &ModelPricingResolver{}}
 	id := int64(10)
-	price720, price1080 := .03, .09
+	price100, price720, price1080 := .01, .03, .09
 	group := &Group{
 		ID: id, Platform: PlatformOpenAI, RateMultiplier: 1.5,
 		ModelPricing: []ChannelModelPricing{{
 			Models: []string{"external-video"}, BillingMode: BillingModeVideo,
-			Intervals: []PricingInterval{{TierLabel: "720p", PerRequestPrice: &price720}, {TierLabel: "1080p", PerRequestPrice: &price1080}},
+			Intervals: []PricingInterval{
+				{TierLabel: "100p", PerRequestPrice: &price100},
+				{TierLabel: "720p", PerRequestPrice: &price720},
+				{TierLabel: "1080p", PerRequestPrice: &price1080},
+			},
 		}},
 	}
 	key := &APIKey{ID: 123, UserID: 456, User: &User{ID: 456}, GroupID: &id, Group: group}
@@ -58,6 +62,15 @@ func TestChargeVideoUsesConfiguredResolutionAndDuration(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2.7, receipt.ActualCost)
 
+	input.IdempotencyKey = "job-125"
+	input.Resolution = "100p"
+	receipt, err = svc.ChargeVideo(context.Background(), key, nil, input)
+	require.NoError(t, err)
+	require.Equal(t, .3, receipt.ActualCost)
+	require.Equal(t, price100, repo.command.UnitPrice)
+	require.Equal(t, "100p", *repo.command.Log.VideoResolution)
+
+	input.IdempotencyKey = "job-126"
 	input.Resolution = "480p"
 	_, err = svc.ChargeVideo(context.Background(), key, nil, input)
 	require.ErrorContains(t, err, "VIDEO_PRICE_NOT_CONFIGURED")
