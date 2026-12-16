@@ -24,6 +24,8 @@ export interface IntervalFormEntry {
 export interface PricingFormEntry {
   models: string[]
   billing_mode: BillingMode
+  daily_free_tokens?: number | string | null
+  free_token_request_limit?: number | string | null
   input_price: number | string | null
   output_price: number | string | null
   cache_write_price: number | string | null

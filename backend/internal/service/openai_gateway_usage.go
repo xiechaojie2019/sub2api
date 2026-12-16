@@ -51,16 +51,17 @@ type OpenAIRecordUsageInput struct {
 // 用量按上游真实 token 计费，与 WS cyber 及正常请求口径一致（InputTokens/OutputTokens
 // 取自上游 response.failed 报告的 usage，即 mark.UpstreamInTok/OutTok）。
 type CyberPolicyUsageInput struct {
-	APIKey        *APIKey
-	Account       *Account
-	Subscription  *UserSubscription
-	RequestID     string
-	Model         string
-	UpstreamModel string
-	PricingAt     time.Time
-	Stream        bool
-	InputTokens   int
-	OutputTokens  int
+	APIKey          *APIKey
+	Account         *Account
+	Subscription    *UserSubscription
+	RequestID       string
+	Model           string
+	UpstreamModel   string
+	PricingAt       time.Time
+	Stream          bool
+	InputTokens     int
+	OutputTokens    int
+	DailyFreeTokens *DailyFreeTokenSettlement
 	// 渠道归因与请求级 meta，使 cyber 计费行与正常 RecordUsage 行口径一致
 	// （否则 cyber 行 channel_id 等为空，渠道维度统计会遗漏 cyber 命中）。
 	InboundEndpoint    string
@@ -94,11 +95,12 @@ func (s *OpenAIGatewayService) RecordCyberPolicyUsageLog(ctx context.Context, in
 		upstreamModel = normalizeOpenAIModelForUpstream(in.Account, billingModel)
 	}
 	result := &OpenAIForwardResult{
-		RequestID:     in.RequestID,
-		Model:         in.Model,
-		BillingModel:  billingModel,
-		UpstreamModel: upstreamModel,
-		Stream:        in.Stream,
+		RequestID:       in.RequestID,
+		DailyFreeTokens: in.DailyFreeTokens,
+		Model:           in.Model,
+		BillingModel:    billingModel,
+		UpstreamModel:   upstreamModel,
+		Stream:          in.Stream,
 		Usage: OpenAIUsage{
 			InputTokens:  in.InputTokens,
 			OutputTokens: in.OutputTokens,
@@ -467,6 +469,11 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		}
 	}
 
+	if result.DailyFreeTokens != nil {
+		// Retain the provider cost for account statistics and account quota.
+		cost.ActualCost = 0
+	}
+
 	// Determine billing type
 	isSubscriptionBilling := subscription != nil && apiKey.Group != nil && apiKey.Group.IsSubscriptionType()
 	billingType := BillingTypeBalance
@@ -478,6 +485,9 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	durationMs := int(result.Duration.Milliseconds())
 	accountRateMultiplier := account.BillingRateMultiplier()
 	requestID := resolveUsageBillingRequestID(ctx, result.RequestID)
+	if result.DailyFreeTokens != nil {
+		requestID = result.DailyFreeTokens.ReservationID
+	}
 	if result.OpenAIWSMode {
 		if upstreamRequestID := strings.TrimSpace(result.RequestID); upstreamRequestID != "" {
 			requestID = upstreamRequestID
@@ -643,6 +653,7 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 	}
 
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
+		DailyFreeTokens:            result.DailyFreeTokens,
 		Cost:                       cost,
 		User:                       user,
 		APIKey:                     apiKey,

@@ -74,6 +74,7 @@ type usageLogBestEffortWriter interface {
 
 // postUsageBillingParams 统一扣费所需的参数
 type postUsageBillingParams struct {
+	DailyFreeTokens       *DailyFreeTokenSettlement
 	Cost                  *CostBreakdown
 	User                  *User
 	APIKey                *APIKey
@@ -324,6 +325,7 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 		}
 	}
 
+	cmd.DailyFreeTokens = p.DailyFreeTokens
 	if p.SimpleModeKeyRateLimitOnly {
 		if p.Cost.ActualCost > 0 && p.APIKey.HasRateLimits() {
 			cmd.APIKeyRateLimitCost = p.Cost.ActualCost
@@ -369,6 +371,9 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		p.DeductionKey = balanceNotifyDeductionKey(cmd.APIKeyID, cmd.RequestID)
 	}
 	if cmd == nil || cmd.RequestID == "" || repo == nil {
+		if p.DailyFreeTokens != nil {
+			return false, ErrBillingServiceUnavailable
+		}
 		if p.SimpleModeKeyRateLimitOnly {
 			return false, ErrSimpleModeKeyRateLimitBillingUnavailable
 		}

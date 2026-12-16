@@ -1109,6 +1109,9 @@ export default {
       },
       modelPricing: {
         title: '分组逐模型定价',
+        dailyFreeTokens: '每用户每日免费 Token',
+        freeTokenRequestLimit: '上游单次请求 Token 上限',
+        dailyFreeTokensHint: '两项留空可关闭。将同一模型的别名填在同一条定价中。输入上游单次请求最多可能消耗的输入和输出 Token 总数，网关转发前按此预留，用实际用量结算。每日北京时间 0 点重置，额度不足时返回 429。',
         description: '匹配模型后覆盖渠道和内置价格。长上下文阶梯沿用官方/预设价卡，无需再手填区间。音频可用按次层级配置 realtime、tts、stt。',
         longContext: '启用长上下文阶梯定价',
         longContextHint: '勾选后按渠道区间或官方预设阶梯计费；关闭后默认按第一档，账号显式开启时除外。',

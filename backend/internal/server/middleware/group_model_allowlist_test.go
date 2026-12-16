@@ -500,3 +500,28 @@ func TestGroupModelAllowlistDuplicateIdenticalModelsAllowed(t *testing.T) {
 		t.Fatalf("expected handler to run once, got %v", *calls)
 	}
 }
+
+func TestGroupModelAllowlistDailyFreeTokensRestrictsGenerationEndpoints(t *testing.T) {
+	key := allowlistAPIKey(false)
+	key.Group.Platform = service.PlatformOpenAI
+	key.Group.ModelPricing = []service.ChannelModelPricing{{Models: []string{"free"}, DailyFreeTokens: 100_000_000}}
+	router, _ := newGroupModelAllowlistTestRouter(key, "/v1")
+	for _, tc := range []struct {
+		method, path, body string
+		status             int
+	}{
+		{http.MethodPost, "/v1/chat/completions", `{"model":"free"}`, http.StatusOK},
+		{http.MethodPost, "/v1/responses", `{"model":"free"}`, http.StatusOK},
+		{http.MethodGet, "/v1/models/free", "", http.StatusOK},
+		{http.MethodPost, "/v1/messages", `{"model":"free"}`, http.StatusBadRequest},
+		{http.MethodPost, "/v1/embeddings", `{"model":"free"}`, http.StatusBadRequest},
+		{http.MethodPost, "/v1/messages", `{"model":"paid"}`, http.StatusOK},
+	} {
+		t.Run(tc.method+" "+tc.path+" "+tc.body, func(t *testing.T) {
+			response := doJSON(t, router, tc.method, tc.path, tc.body)
+			if response.Code != tc.status {
+				t.Fatalf("status = %d, want %d: %s", response.Code, tc.status, response.Body.String())
+			}
+		})
+	}
+}

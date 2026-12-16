@@ -44,6 +44,8 @@ export interface ChannelModelPricing {
   platform: string
   models: string[]
   billing_mode: BillingMode
+  daily_free_tokens?: number
+  free_token_request_limit?: number
   input_price: number | null
   output_price: number | null
   cache_write_price: number | null

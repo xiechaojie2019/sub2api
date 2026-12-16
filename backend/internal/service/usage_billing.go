@@ -47,6 +47,7 @@ type UsageBillingCommand struct {
 	// 只用于选择账号配额累加语句，不参与幂等指纹；实际累加哪些维度以数据库中的账号配置为准。
 	AccountQuotaHasDailyLimit  bool
 	AccountQuotaHasWeeklyLimit bool
+	DailyFreeTokens            *DailyFreeTokenSettlement
 }
 
 func (c *UsageBillingCommand) Normalize() {

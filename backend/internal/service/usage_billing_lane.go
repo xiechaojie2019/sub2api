@@ -87,7 +87,7 @@ func newUsageBillingLaneCombiner(repo UsageBillingBatchRepository, maxBatch int)
 // Apply 结算一条计费命令：进入该用户的通道并等待结果，结果与直接调用底层 Apply 一致。
 // 缺少 request_id 的命令与 Stop 之后的命令直接调用底层 Apply。
 func (c *UsageBillingLaneCombiner) Apply(ctx context.Context, cmd *UsageBillingCommand) (*UsageBillingApplyResult, error) {
-	if cmd == nil {
+	if cmd == nil || cmd.DailyFreeTokens != nil {
 		return c.repo.Apply(ctx, cmd)
 	}
 	cmd.Normalize()
@@ -116,6 +116,30 @@ func (c *UsageBillingLaneCombiner) CaptureBatchImageBalance(ctx context.Context,
 
 func (c *UsageBillingLaneCombiner) ReleaseBatchImageBalance(ctx context.Context, cmd *BatchImageBalanceHoldCommand) (*BatchImageBalanceHoldResult, error) {
 	return c.repo.ReleaseBatchImageBalance(ctx, cmd)
+}
+
+func (c *UsageBillingLaneCombiner) ReserveDailyFreeTokens(ctx context.Context, hold DailyFreeTokenReservation) (int64, bool, error) {
+	repo, ok := c.repo.(dailyFreeTokenRepository)
+	if !ok {
+		return 0, false, ErrBillingServiceUnavailable
+	}
+	return repo.ReserveDailyFreeTokens(ctx, hold)
+}
+
+func (c *UsageBillingLaneCombiner) GetDailyFreeTokenUsage(ctx context.Context, userID, groupID int64, day string) (int64, int64, error) {
+	repo, ok := c.repo.(dailyFreeTokenStatusReader)
+	if !ok {
+		return 0, 0, ErrBillingServiceUnavailable
+	}
+	return repo.GetDailyFreeTokenUsage(ctx, userID, groupID, day)
+}
+
+func (c *UsageBillingLaneCombiner) ReleaseDailyFreeTokens(ctx context.Context, id string, userID int64) error {
+	repo, ok := c.repo.(dailyFreeTokenRepository)
+	if !ok {
+		return ErrBillingServiceUnavailable
+	}
+	return repo.ReleaseDailyFreeTokens(ctx, id, userID)
 }
 
 // Video charge settlement writes the debit, usage log and receipt in one transaction.

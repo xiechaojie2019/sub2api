@@ -51,6 +51,11 @@ func (r *usageBillingRepository) Apply(ctx context.Context, cmd *service.UsageBi
 	}
 
 	result := &service.UsageBillingApplyResult{Applied: true}
+	if charge := cmd.DailyFreeTokens; charge != nil && charge.ActualTokens > 0 {
+		if err := finalizeDailyFreeTokens(ctx, tx, charge.ReservationID, cmd.UserID, charge.ActualTokens); err != nil {
+			return nil, err
+		}
+	}
 	if err := r.applyUsageBillingEffects(ctx, tx, cmd, result); err != nil {
 		return nil, err
 	}

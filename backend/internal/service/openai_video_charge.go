@@ -84,6 +84,9 @@ func (s *OpenAIGatewayService) ChargeVideo(ctx context.Context, key *APIKey, sub
 	if key.Status == StatusAPIKeyExpired || key.IsExpired() {
 		return nil, ErrAPIKeyExpired
 	}
+	if key.Group.UsesDailyFreeTokens(input.Model) {
+		return nil, infraerrors.BadRequest("FREE_MODEL_ENDPOINT_UNSUPPORTED", DailyFreeTokenUnavailableMessage)
+	}
 	if !key.Group.ModelAllowlist.Allows(input.Model) {
 		return nil, infraerrors.Forbidden("MODEL_NOT_ALLOWED", "The model is not allowed for this group")
 	}

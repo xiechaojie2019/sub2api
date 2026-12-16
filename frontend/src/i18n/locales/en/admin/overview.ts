@@ -1111,6 +1111,9 @@ export default {
         pricePlaceholder: 'optional'
       },
       modelPricing: {
+        dailyFreeTokens: 'Daily free tokens per user',
+        freeTokenRequestLimit: 'Upstream token ceiling per request',
+        dailyFreeTokensHint: 'Leave both fields empty to disable. List aliases for the same model in this entry. Enter the maximum combined input and output tokens the upstream can consume in one request. The gateway reserves this amount and settles against actual usage. The allowance resets at midnight in Beijing and returns 429 when insufficient.',
         title: 'Per-model group pricing',
         description: 'Overrides channel and built-in prices for matching models. Long-context tiers come from official presets — do not enter custom intervals. Use per-request tiers such as realtime, tts, and stt for audio.',
         longContext: 'Enable long-context tier pricing',

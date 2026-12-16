@@ -100,6 +100,27 @@
         </div>
 
         <!-- Token mode -->
+        <div v-if="enableDailyFreeTokens || entry.daily_free_tokens || entry.free_token_request_limit" class="space-y-2">
+          <div class="grid gap-3 sm:grid-cols-2">
+            <label class="block">
+              <span class="input-label">{{ t('admin.groups.modelPricing.dailyFreeTokens') }}</span>
+              <input
+                type="number" min="0" max="1000000000000" step="1" inputmode="numeric" class="input"
+                :value="entry.daily_free_tokens ?? ''"
+                @input="emitField('daily_free_tokens', ($event.target as HTMLInputElement).value)"
+              />
+            </label>
+            <label class="block">
+              <span class="input-label">{{ t('admin.groups.modelPricing.freeTokenRequestLimit') }}</span>
+              <input
+                type="number" min="0" max="1000000000000" step="1" inputmode="numeric" class="input"
+                :value="entry.free_token_request_limit ?? ''"
+                @input="emitField('free_token_request_limit', ($event.target as HTMLInputElement).value)"
+              />
+            </label>
+          </div>
+          <p class="input-hint">{{ t('admin.groups.modelPricing.dailyFreeTokensHint') }}</p>
+        </div>
         <div v-if="entry.billing_mode === 'token'">
           <!-- Default prices (fallback when no interval matches) -->
           <label class="mt-3 block text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -331,6 +352,7 @@ const props = withDefaults(defineProps<{
   hideTokenIntervals?: boolean
   enableTimePricing?: boolean
   enableTierMultipliers?: boolean
+  enableDailyFreeTokens?: boolean
 }>(), {
   hideTokenIntervals: false,
   enableTimePricing: false,

@@ -31,7 +31,8 @@ import (
 func GroupModelAllowlist() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		apiKey, ok := GetAPIKeyFromContext(c)
-		if !ok || apiKey == nil || apiKey.Group == nil || !apiKey.Group.ModelAllowlistEnabled() {
+		if !ok || apiKey == nil || apiKey.Group == nil ||
+			(!apiKey.Group.ModelAllowlistEnabled() && apiKey.Group.DailyFreeTokenPricing() == nil) {
 			c.Next()
 			return
 		}
@@ -71,7 +72,12 @@ func GroupModelAllowlist() gin.HandlerFunc {
 
 		blocked := ""
 		for _, candidate := range models {
-			if !allowlist.Allows(candidate) {
+			if apiKey.Group.UsesDailyFreeTokens(candidate) && !dailyFreeTokenRouteAllowed(c) {
+				groupModelAllowlistErrorWriter(c)(c, http.StatusBadRequest, service.DailyFreeTokenUnavailableMessage)
+				c.Abort()
+				return
+			}
+			if allowlist.Enabled && !allowlist.Allows(candidate) {
 				blocked = candidate
 				break
 			}
@@ -85,6 +91,17 @@ func GroupModelAllowlist() gin.HandlerFunc {
 		MarkIngressRejected(c, IngressRejectModelNotAllowed)
 		groupModelAllowlistErrorWriter(c)(c, http.StatusNotFound, fmt.Sprintf("Model %q is not available for this group", blocked))
 		c.Abort()
+	}
+}
+
+func dailyFreeTokenRouteAllowed(c *gin.Context) bool {
+	switch c.FullPath() {
+	case "/v1/chat/completions", "/chat/completions", "/v1/responses", "/responses", "/backend-api/codex/responses":
+		return c.Request.Method == http.MethodPost
+	case "/v1/models/:model", "/models/:model":
+		return c.Request.Method == http.MethodGet
+	default:
+		return false
 	}
 }
 
