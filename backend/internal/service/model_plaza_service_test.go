@@ -57,6 +57,74 @@ func TestListPlazaGroups_GroupCentricAggregation(t *testing.T) {
 	require.Equal(t, "claude-sonnet", out[0].Models[1].Name)
 }
 
+func TestListPlazaGroups_IncludesConcreteGroupPricingWithoutChannel(t *testing.T) {
+	dailyFreeTokens := int64(100_000_000)
+	requestLimit := int64(1_000_000)
+	groups := []Group{{
+		ID:          21,
+		Name:        "free",
+		Platform:    PlatformOpenAI,
+		IsExclusive: true,
+		ModelPricing: []ChannelModelPricing{{
+			Platform:              PlatformOpenAI,
+			Models:                []string{"deepseek-v4.1-flash-free"},
+			BillingMode:           BillingModeToken,
+			DailyFreeTokens:       dailyFreeTokens,
+			FreeTokenRequestLimit: requestLimit,
+		}},
+	}}
+
+	out, err := newPlazaService(nil, groups, nil).ListGroups(context.Background())
+
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Equal(t, int64(21), out[0].ID)
+	require.Len(t, out[0].Models, 1)
+	require.Equal(t, "deepseek-v4.1-flash-free", out[0].Models[0].Name)
+	require.NotNil(t, out[0].Models[0].Pricing)
+	require.Equal(t, dailyFreeTokens, out[0].Models[0].Pricing.DailyFreeTokens)
+	require.Equal(t, requestLimit, out[0].Models[0].Pricing.FreeTokenRequestLimit)
+}
+
+func TestListPlazaGroups_GroupPricingSkipsWildcardsAndOtherPlatforms(t *testing.T) {
+	groups := []Group{{
+		ID:       10,
+		Name:     "openai",
+		Platform: PlatformOpenAI,
+		ModelPricing: []ChannelModelPricing{
+			{Platform: PlatformOpenAI, Models: []string{"deepseek-v4.1-flash-free", "DeepSeek-V4.1-Flash-Free"}},
+			{Platform: PlatformOpenAI, Models: []string{"gpt-*", "model?", " "}},
+			{Platform: PlatformAnthropic, Models: []string{"claude-sonnet"}},
+		},
+	}}
+
+	out, err := newPlazaService(nil, groups, nil).ListGroups(context.Background())
+
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Len(t, out[0].Models, 1)
+	require.Equal(t, "deepseek-v4.1-flash-free", out[0].Models[0].Name)
+}
+
+func TestListPlazaGroups_GroupPricingInCompositeUsesConcretePlatforms(t *testing.T) {
+	groups := []Group{{ID: 10, Platform: PlatformComposite, ModelPricing: []ChannelModelPricing{
+		{Platform: PlatformOpenAI, Models: []string{"openai-model"}},
+		{Platform: PlatformAnthropic, Models: []string{"anthropic-model"}},
+		{Platform: PlatformComposite, Models: []string{"composite-model"}},
+	}}}
+	channel := plazaPricedChannel(1, "ch", []int64{10}, PlatformOpenAI, "OpenAI-Model")
+
+	out, err := newPlazaService([]Channel{channel}, groups, nil).ListGroups(context.Background())
+
+	require.NoError(t, err)
+	require.Len(t, out, 1)
+	require.Len(t, out[0].Models, 2)
+	require.Equal(t, "OpenAI-Model", out[0].Models[0].Name)
+	require.Equal(t, PlatformOpenAI, out[0].Models[0].Platform)
+	require.Equal(t, "anthropic-model", out[0].Models[1].Name)
+	require.Equal(t, PlatformAnthropic, out[0].Models[1].Platform)
+}
+
 func TestListPlazaGroups_Fable51HasNoImplicitReasoningMultiplier(t *testing.T) {
 	ch := plazaPricedChannel(1, "ch", []int64{10}, "anthropic", "claude-fable-5-1")
 	svc := newPlazaService([]Channel{ch}, []Group{{ID: 10, Platform: "anthropic"}}, nil)

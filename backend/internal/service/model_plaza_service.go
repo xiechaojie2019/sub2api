@@ -34,9 +34,8 @@ type PlazaModel struct {
 
 // PlazaGroup 模型广场中以分组为顶层的条目。
 //
-// 与 AvailableGroupRef 相比多了 Description 与 Models；Models 来自该分组关联渠道的
-// 支持模型（普通分组按分组平台隔离，Composite 分组展开关联渠道已配置的
-// 具体平台），与「可用渠道」页口径一致。
+// Models 来自关联渠道的支持模型和分组定价中的具体模型。普通分组按平台隔离，
+// Composite 分组可展示多个具体平台。
 type PlazaGroup struct {
 	ID                 int64
 	Name               string
@@ -64,7 +63,7 @@ type PlazaGroup struct {
 
 // ModelPlazaService 聚合模型广场数据。
 //
-// 模型枚举来自渠道配置；token 模型的展示单价与阶梯由 BillingService 的阶梯表
+// 模型枚举来自渠道配置和分组定价；token 模型的展示单价与阶梯由 BillingService 的阶梯表
 // 查询给出（与扣费走同一条解析链与计费函数），图片/按次模型沿用渠道/分组档位价。
 type ModelPlazaService struct {
 	channelRepo    ChannelRepository
@@ -202,6 +201,32 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 	out := make([]PlazaGroup, 0, len(order))
 	for _, gid := range order {
 		pg := byGroup[gid]
+		g := groupEnt[gid]
+		// 分组定价中的具体模型可独立展示，包括未绑定渠道的分组。
+		if len(g.ModelPricing) > 0 {
+			seen := make(map[modelKey]struct{}, len(pg.Models))
+			for _, model := range pg.Models {
+				seen[modelKey{model.Platform, normalizeChannelPricingModelName(model.Name)}] = struct{}{}
+			}
+			for _, pricing := range g.ModelPricing {
+				if (pg.Platform != PlatformComposite && pricing.Platform != pg.Platform) ||
+					(pg.Platform == PlatformComposite && !isConcreteRequestPlatform(pricing.Platform)) {
+					continue
+				}
+				for _, model := range pricing.Models {
+					name := strings.TrimSpace(model)
+					if name == "" || strings.ContainsAny(name, "*?") {
+						continue
+					}
+					key := modelKey{pricing.Platform, normalizeChannelPricingModelName(name)}
+					if _, exists := seen[key]; exists {
+						continue
+					}
+					seen[key] = struct{}{}
+					pg.Models = append(pg.Models, PlazaModel{Name: name, Platform: pricing.Platform})
+				}
+			}
+		}
 		if len(pg.Models) == 0 {
 			continue
 		}
@@ -211,7 +236,6 @@ func (s *ModelPlazaService) ListGroups(ctx context.Context) ([]PlazaGroup, error
 			}
 			return pg.Models[i].Platform < pg.Models[j].Platform
 		})
-		g := groupEnt[gid]
 		for j := range pg.Models {
 			s.fillDisplayPricing(ctx, &pg.Models[j], g)
 			pg.Models[j].OfficialPricing = s.lookupOfficialPricing(ctx, pg.Models[j].Name, officialMemo)
