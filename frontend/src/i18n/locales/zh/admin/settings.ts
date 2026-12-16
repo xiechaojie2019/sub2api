@@ -524,6 +524,15 @@ export default {
         saved: 'OpenCode Go 用量刷新设置已保存',
         saveFailed: '保存 OpenCode Go 用量刷新设置失败'
       },
+      globalDailyFreeToken: {
+        title: '全局每日免费 Token',
+        description: '为单个模型设置每位用户的每日免费 Token 额度，额度在北京时间每日零点重置。',
+        enabled: '启用每日免费 Token',
+        model: '精确模型 ID',
+        limit: '每日 Token 上限',
+        limitHint: '启用额度时，请输入正整数。',
+        limitError: '每日 Token 上限必须为 0 到 {max} 之间的整数。'
+      },
       gatewayForwarding: {
         title: '请求转发行为',
         description: '控制请求转发到上游 OAuth 账号时的行为',

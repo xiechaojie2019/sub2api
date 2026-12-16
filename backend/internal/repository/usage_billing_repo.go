@@ -27,6 +27,10 @@ func (r *usageBillingRepository) Apply(ctx context.Context, cmd *service.UsageBi
 		return nil, errors.New("usage billing repository db is nil")
 	}
 
+	if cmd.GlobalFreeTokens != nil {
+		working := *cmd
+		cmd = &working
+	}
 	cmd.Normalize()
 	if cmd.RequestID == "" {
 		return nil, service.ErrUsageBillingRequestIDRequired
@@ -56,8 +60,26 @@ func (r *usageBillingRepository) Apply(ctx context.Context, cmd *service.UsageBi
 			return nil, err
 		}
 	}
+	if cmd.GlobalFreeTokens != nil {
+		result.GlobalFreeTokens, err = settleGlobalDailyFreeTokens(ctx, tx, cmd)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if err := r.applyUsageBillingEffects(ctx, tx, cmd, result); err != nil {
 		return nil, err
+	}
+	if result.GlobalFreeTokens != nil {
+		log := *cmd.GlobalFreeTokens.UsageLog
+		log.RequestID = cmd.RequestID
+		log.ActualCost = result.GlobalFreeTokens.ActualCost
+		inserted, err := (&usageLogRepository{}).createSingle(ctx, tx, &log)
+		if err != nil {
+			return nil, err
+		}
+		if !inserted {
+			return nil, service.ErrUsageBillingRequestConflict
+		}
 	}
 
 	if err := tx.Commit(); err != nil {

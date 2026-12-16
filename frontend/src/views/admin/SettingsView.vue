@@ -4431,6 +4431,60 @@
 
         <!-- Tab: Gateway — Claude Code, Scheduling -->
         <div v-show="activeTab === 'gateway'" class="space-y-6">
+          <div class="card">
+            <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t("admin.settings.globalDailyFreeToken.title") }}
+              </h2>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {{ t("admin.settings.globalDailyFreeToken.description") }}
+              </p>
+            </div>
+            <div class="space-y-4 p-6">
+              <div class="flex items-center justify-between gap-4">
+                <span id="global-daily-free-token-enabled" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t("admin.settings.globalDailyFreeToken.enabled") }}
+                </span>
+                <Toggle
+                  v-model="form.global_daily_free_token_enabled"
+                  aria-labelledby="global-daily-free-token-enabled"
+                />
+              </div>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label for="global-daily-free-token-model" class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t("admin.settings.globalDailyFreeToken.model") }}
+                  </label>
+                  <input
+                    id="global-daily-free-token-model"
+                    v-model="form.global_daily_free_token_model"
+                    type="text"
+                    class="input font-mono text-sm"
+                    spellcheck="false"
+                  />
+                </div>
+                <div>
+                  <label for="global-daily-free-token-limit" class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                    {{ t("admin.settings.globalDailyFreeToken.limit") }}
+                  </label>
+                  <input
+                    id="global-daily-free-token-limit"
+                    v-model.number="form.global_daily_free_token_limit"
+                    type="number"
+                    :min="form.global_daily_free_token_enabled ? 1 : 0"
+                    :max="Number.MAX_SAFE_INTEGER"
+                    step="1"
+                    class="input"
+                    aria-describedby="global-daily-free-token-limit-hint"
+                  />
+                  <p id="global-daily-free-token-limit-hint" class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                    {{ t("admin.settings.globalDailyFreeToken.limitHint") }}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Claude Code Settings -->
           <div class="card">
             <div
@@ -9802,6 +9856,13 @@ function platformQuotaRows(map: DefaultPlatformQuotasMap | undefined): string[] 
   return listPlatformIds().filter((platform) => !!map?.[platform]);
 }
 
+let savedGlobalDailyFreeTokenSettings: Pick<
+  SystemSettings,
+  | "global_daily_free_token_enabled"
+  | "global_daily_free_token_model"
+  | "global_daily_free_token_limit"
+> | undefined;
+
 const form = reactive<SettingsForm>({
   registration_enabled: true,
   email_verify_enabled: false,
@@ -10044,6 +10105,9 @@ const form = reactive<SettingsForm>({
   openai_advanced_scheduler_weight_upstream_cost: "",
   openai_advanced_scheduler_weight_previous_response: "",
   openai_advanced_scheduler_weight_session_sticky: "",
+  global_daily_free_token_enabled: false,
+  global_daily_free_token_model: "",
+  global_daily_free_token_limit: 0,
   // Gateway forwarding behavior
   openai_ttft_mode: "semantic",
   enable_fingerprint_unification: true,
@@ -11081,6 +11145,7 @@ async function loadSettings() {
   loadFailed.value = false;
   try {
     const settings = await adminAPI.settings.getSettings();
+    savedGlobalDailyFreeTokenSettings = settings;
     settings.payment_load_balance_strategy =
       settings.payment_load_balance_strategy || "round-robin";
     // Only assign non-null values from backend (null means unconfigured, keep defaults)
@@ -11877,6 +11942,23 @@ async function saveSettings() {
       };
     }
 
+    if (form.global_daily_free_token_enabled !== (savedGlobalDailyFreeTokenSettings?.global_daily_free_token_enabled ?? false)) {
+      payload.global_daily_free_token_enabled = form.global_daily_free_token_enabled;
+    }
+    if (form.global_daily_free_token_model !== (savedGlobalDailyFreeTokenSettings?.global_daily_free_token_model ?? "")) {
+      payload.global_daily_free_token_model = form.global_daily_free_token_model;
+    }
+    const freeTokenLimit = Number(form.global_daily_free_token_limit);
+    if (freeTokenLimit !== (savedGlobalDailyFreeTokenSettings?.global_daily_free_token_limit ?? 0)) {
+      if (!Number.isSafeInteger(freeTokenLimit) || freeTokenLimit < 0) {
+        appStore.showError(t("admin.settings.globalDailyFreeToken.limitError", {
+          max: Number.MAX_SAFE_INTEGER.toLocaleString(locale.value),
+        }));
+        return;
+      }
+      payload.global_daily_free_token_limit = freeTokenLimit;
+    }
+
     payload.default_platform_quotas = sanitizePlatformQuotasMap(form.default_platform_quotas);
     payload.account_scheduling_thresholds = sanitizeAccountSchedulingThresholdsMap(
       form.account_scheduling_thresholds,
@@ -11886,6 +11968,7 @@ async function saveSettings() {
     const updated = await settingsStepUp.run(() =>
       adminAPI.settings.updateSettings(payload),
     );
+    savedGlobalDailyFreeTokenSettings = updated;
     for (const [key, value] of Object.entries(updated)) {
       if (key === "openai_fast_policy_settings") continue;
       if (value !== null && value !== undefined) {

@@ -455,6 +455,15 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.CustomEndpoints != after.CustomEndpoints {
 		changed = append(changed, "custom_endpoints")
 	}
+	if before.GlobalDailyFreeTokenPolicy.Enabled != after.GlobalDailyFreeTokenPolicy.Enabled {
+		changed = append(changed, service.SettingKeyGlobalDailyFreeTokenEnabled)
+	}
+	if before.GlobalDailyFreeTokenPolicy.Model != after.GlobalDailyFreeTokenPolicy.Model {
+		changed = append(changed, service.SettingKeyGlobalDailyFreeTokenModel)
+	}
+	if before.GlobalDailyFreeTokenPolicy.DailyTokens != after.GlobalDailyFreeTokenPolicy.DailyTokens {
+		changed = append(changed, service.SettingKeyGlobalDailyFreeTokenLimit)
+	}
 	if before.EnableFingerprintUnification != after.EnableFingerprintUnification {
 		changed = append(changed, "enable_fingerprint_unification")
 	}

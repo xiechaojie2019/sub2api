@@ -44,7 +44,7 @@ func (s *SettingService) UpdateSettingsOmitting(ctx context.Context, settings *S
 	}
 	omitted.dropFrom(updates)
 
-	if err := s.settingRepo.SetMultiple(ctx, updates); err != nil {
+	if err := s.persistSystemSettingsUpdates(ctx, settings, updates); err != nil {
 		return err
 	}
 	s.refreshCachedSettingsAfterWrite(ctx, settings, omitted)
@@ -74,10 +74,52 @@ func (s *SettingService) UpdateSettingsWithAuthSourceDefaultsOmitting(ctx contex
 	}
 	omitted.dropFrom(updates)
 
-	if err := s.settingRepo.SetMultiple(ctx, updates); err != nil {
+	if err := s.persistSystemSettingsUpdates(ctx, settings, updates); err != nil {
 		return err
 	}
 	s.refreshCachedSettingsAfterWrite(ctx, settings, omitted)
+	return nil
+}
+
+func (s *SettingService) persistSystemSettingsUpdates(ctx context.Context, settings *SystemSettings, updates map[string]string) error {
+	policyValues := make(map[string]string, len(globalDailyFreeTokenPolicyKeys))
+	for _, key := range globalDailyFreeTokenPolicyKeys {
+		if value, ok := updates[key]; ok {
+			policyValues[key] = value
+		}
+	}
+	if len(policyValues) == 0 {
+		return s.settingRepo.SetMultiple(ctx, updates)
+	}
+
+	// Serialize policy writes with cache loads so an in-flight read cannot restore an older policy.
+	s.globalDailyFreeTokenPolicyMu.Lock()
+	defer s.globalDailyFreeTokenPolicyMu.Unlock()
+	if len(policyValues) != len(globalDailyFreeTokenPolicyKeys) {
+		stored, err := s.settingRepo.GetMultiple(ctx, globalDailyFreeTokenPolicyKeys)
+		if err != nil {
+			return err
+		}
+		for _, key := range globalDailyFreeTokenPolicyKeys {
+			if _, sent := policyValues[key]; !sent {
+				policyValues[key] = stored[key]
+			}
+		}
+	}
+	policy := parseGlobalDailyFreeTokenPolicy(policyValues)
+	_, modelSent := updates[SettingKeyGlobalDailyFreeTokenModel]
+	if (policy.Enabled || modelSent && policy.Model != "") && !isExactDailyFreeTokenModel(policy.Model) {
+		return infraerrors.BadRequest("INVALID_GLOBAL_DAILY_FREE_TOKEN_MODEL", "Provide one exact model ID without spaces or wildcards")
+	}
+	_, limitSent := updates[SettingKeyGlobalDailyFreeTokenLimit]
+	if policy.Enabled && policy.DailyTokens <= 0 || limitSent && policy.DailyTokens < 0 {
+		return infraerrors.BadRequest("INVALID_GLOBAL_DAILY_FREE_TOKEN_LIMIT", "Provide a positive daily token limit to enable the allowance")
+	}
+	if err := s.settingRepo.SetMultiple(ctx, updates); err != nil {
+		return err
+	}
+	settings.GlobalDailyFreeTokenPolicy = policy
+	s.storeGlobalDailyFreeTokenPolicy(policy, globalDailyFreeTokenPolicyCacheTTL)
 	return nil
 }
 
@@ -468,6 +510,11 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 
 	// Backend Mode
 	updates[SettingKeyBackendModeEnabled] = strconv.FormatBool(settings.BackendModeEnabled)
+
+	policy := settings.GlobalDailyFreeTokenPolicy
+	updates[SettingKeyGlobalDailyFreeTokenEnabled] = strconv.FormatBool(policy.Enabled)
+	updates[SettingKeyGlobalDailyFreeTokenModel] = strings.TrimSpace(policy.Model)
+	updates[SettingKeyGlobalDailyFreeTokenLimit] = strconv.FormatInt(policy.DailyTokens, 10)
 
 	// Gateway forwarding behavior
 	mode := normalizeOpenAITTFTMode(settings.OpenAITTFTMode)

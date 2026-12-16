@@ -10,12 +10,98 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/antigravity"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/claude"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/openai"
 	"golang.org/x/sync/singleflight"
 )
+
+// GlobalDailyFreeTokenPolicy configures the per-user daily allowance for one exact model.
+type GlobalDailyFreeTokenPolicy struct {
+	Enabled     bool
+	Model       string
+	DailyTokens int64
+}
+
+var globalDailyFreeTokenPolicyKeys = []string{
+	SettingKeyGlobalDailyFreeTokenEnabled,
+	SettingKeyGlobalDailyFreeTokenModel,
+	SettingKeyGlobalDailyFreeTokenLimit,
+}
+
+const (
+	globalDailyFreeTokenPolicyCacheTTL  = 60 * time.Second
+	globalDailyFreeTokenPolicyErrorTTL  = 5 * time.Second
+	globalDailyFreeTokenPolicyDBTimeout = 5 * time.Second
+)
+
+type cachedGlobalDailyFreeTokenPolicy struct {
+	policy    GlobalDailyFreeTokenPolicy
+	expiresAt int64
+}
+
+func parseGlobalDailyFreeTokenPolicy(values map[string]string) GlobalDailyFreeTokenPolicy {
+	limit, err := strconv.ParseInt(values[SettingKeyGlobalDailyFreeTokenLimit], 10, 64)
+	if err != nil {
+		limit = 0
+	}
+	return GlobalDailyFreeTokenPolicy{
+		Enabled:     values[SettingKeyGlobalDailyFreeTokenEnabled] == "true",
+		Model:       values[SettingKeyGlobalDailyFreeTokenModel],
+		DailyTokens: limit,
+	}
+}
+
+func isExactDailyFreeTokenModel(model string) bool {
+	return model != "" && strings.IndexFunc(model, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r) || strings.ContainsRune("*?[]", r)
+	}) == -1
+}
+
+// GetGlobalDailyFreeTokenPolicy returns a disabled policy if configuration is invalid or unavailable.
+func (s *SettingService) GetGlobalDailyFreeTokenPolicy(ctx context.Context) GlobalDailyFreeTokenPolicy {
+	if s == nil || s.settingRepo == nil {
+		return GlobalDailyFreeTokenPolicy{}
+	}
+	if cached := s.globalDailyFreeTokenPolicyCache.Load(); cached != nil && time.Now().UnixNano() < cached.expiresAt {
+		return cached.policy
+	}
+	result, _, _ := s.globalDailyFreeTokenPolicySF.Do(SettingKeyGlobalDailyFreeTokenEnabled, func() (any, error) {
+		s.globalDailyFreeTokenPolicyMu.Lock()
+		defer s.globalDailyFreeTokenPolicyMu.Unlock()
+		if cached := s.globalDailyFreeTokenPolicyCache.Load(); cached != nil && time.Now().UnixNano() < cached.expiresAt {
+			return cached.policy, nil
+		}
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		dbCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), globalDailyFreeTokenPolicyDBTimeout)
+		defer cancel()
+		values, err := s.settingRepo.GetMultiple(dbCtx, globalDailyFreeTokenPolicyKeys)
+		if err != nil {
+			slog.Warn("failed to load global daily free token policy", "error", err)
+			s.storeGlobalDailyFreeTokenPolicy(GlobalDailyFreeTokenPolicy{}, globalDailyFreeTokenPolicyErrorTTL)
+			return GlobalDailyFreeTokenPolicy{}, nil
+		}
+		policy := parseGlobalDailyFreeTokenPolicy(values)
+		if policy.Enabled && (!isExactDailyFreeTokenModel(policy.Model) || policy.DailyTokens <= 0) {
+			policy = GlobalDailyFreeTokenPolicy{}
+		}
+		s.storeGlobalDailyFreeTokenPolicy(policy, globalDailyFreeTokenPolicyCacheTTL)
+		return policy, nil
+	})
+	policy, _ := result.(GlobalDailyFreeTokenPolicy)
+	return policy
+}
+
+func (s *SettingService) storeGlobalDailyFreeTokenPolicy(policy GlobalDailyFreeTokenPolicy, ttl time.Duration) {
+	s.globalDailyFreeTokenPolicyCache.Store(&cachedGlobalDailyFreeTokenPolicy{
+		policy:    policy,
+		expiresAt: time.Now().Add(ttl).UnixNano(),
+	})
+}
 
 // cachedVersionBounds 缓存 Claude Code 版本号上下限（进程内缓存，60s TTL）
 type cachedVersionBounds struct {

@@ -63,8 +63,12 @@ func (h *GatewayHandler) KeyBillingInfo(c *gin.Context) {
 
 	now := timezone.Now()
 	info := buildKeyBillingInfo(apiKey, resolvedRate, now)
-	if keyBillingIncludes(c, "free_tokens") && apiKey.Group.DailyFreeTokenPricing() != nil {
-		status, err := h.openAIGatewayService.DailyFreeTokenStatus(c.Request.Context(), apiKey, now)
+	if keyBillingIncludes(c, "free_tokens") && h.openAIGatewayService != nil {
+		ctx := c.Request.Context()
+		status, err := h.openAIGatewayService.GlobalDailyFreeTokenStatus(ctx, apiKey.UserID, now)
+		if err == nil && status == nil && apiKey.Group.DailyFreeTokenPricing() != nil {
+			status, err = h.openAIGatewayService.DailyFreeTokenStatus(ctx, apiKey, now)
+		}
 		if err != nil {
 			h.errorResponse(c, http.StatusServiceUnavailable, "billing_service_error", "Free token information is unavailable")
 			return

@@ -48,6 +48,23 @@ type UsageBillingCommand struct {
 	AccountQuotaHasDailyLimit  bool
 	AccountQuotaHasWeeklyLimit bool
 	DailyFreeTokens            *DailyFreeTokenSettlement
+	GlobalFreeTokens           *GlobalFreeTokenCharge
+}
+
+// GlobalFreeTokenCharge describes the usage and original customer charge before applying the allowance.
+type GlobalFreeTokenCharge struct {
+	Model      string
+	Day        string
+	Limit      int64
+	Tokens     int64
+	ActualCost float64
+	UsageLog   *UsageLog
+}
+
+// GlobalFreeTokenResult is the allowance and customer charge committed together with the usage log.
+type GlobalFreeTokenResult struct {
+	ActualCost float64
+	FreeTokens int64
 }
 
 func (c *UsageBillingCommand) Normalize() {
@@ -170,6 +187,7 @@ type AccountQuotaState struct {
 
 type UsageBillingApplyResult struct {
 	Applied              bool
+	GlobalFreeTokens     *GlobalFreeTokenResult
 	APIKeyQuotaExhausted bool
 	NewBalance           *float64           // post-deduction balance (nil = no balance deduction)
 	BalanceOverdrafted   bool               // true when the sufficient-balance guard missed and debt was still recorded

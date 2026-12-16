@@ -531,6 +531,15 @@ export default {
         saved: 'OpenCode Go usage refresh settings saved',
         saveFailed: 'Failed to save OpenCode Go usage refresh settings'
       },
+      globalDailyFreeToken: {
+        title: 'Global daily free tokens',
+        description: 'Set a daily free token allowance per user for one model. The allowance resets at midnight Beijing time.',
+        enabled: 'Enable daily free tokens',
+        model: 'Exact model ID',
+        limit: 'Daily token limit',
+        limitHint: 'Enter a positive whole number to enable the allowance.',
+        limitError: 'Enter a whole number from 0 to {max} for the daily token limit.'
+      },
       gatewayForwarding: {
         title: 'Request Forwarding',
         description: 'Control how requests are forwarded to upstream OAuth accounts',

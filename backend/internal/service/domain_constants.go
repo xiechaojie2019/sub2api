@@ -681,6 +681,10 @@ const (
 	// SettingKeyBackendModeEnabled Backend 模式：禁用用户注册和自助服务，仅管理员可登录
 	SettingKeyBackendModeEnabled = "backend_mode_enabled"
 
+	SettingKeyGlobalDailyFreeTokenEnabled = "global_daily_free_token_enabled"
+	SettingKeyGlobalDailyFreeTokenModel   = "global_daily_free_token_model"
+	SettingKeyGlobalDailyFreeTokenLimit   = "global_daily_free_token_limit"
+
 	// Gateway Forwarding Behavior
 	// SettingKeyOpenAITTFTMode 控制 first_token_ms 的统计口径。
 	SettingKeyOpenAITTFTMode = "openai_ttft_mode"

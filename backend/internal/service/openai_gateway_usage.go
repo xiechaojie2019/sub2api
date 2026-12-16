@@ -652,8 +652,14 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		return nil
 	}
 
+	var globalFreeTokens *GlobalFreeTokenCharge
+	if result.DailyFreeTokens == nil && result.ImageCount == 0 && !isVideoUsage {
+		totalTokens := int64(max(result.Usage.InputTokens, 0)) + int64(max(result.Usage.OutputTokens, 0))
+		globalFreeTokens = s.settingService.globalFreeTokenCharge(ctx, s.cfg, usageLog, totalTokens, pricingAt)
+	}
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
 		DailyFreeTokens:            result.DailyFreeTokens,
+		GlobalFreeTokens:           globalFreeTokens,
 		Cost:                       cost,
 		User:                       user,
 		APIKey:                     apiKey,
@@ -667,6 +673,10 @@ func (s *OpenAIGatewayService) RecordUsage(ctx context.Context, input *OpenAIRec
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
 	}, s.billingDeps(), s.usageBillingRepo)
 
+	if globalFreeTokens != nil {
+		// The billing transaction owns the usage row for allowance requests.
+		return billingErr
+	}
 	if billingErr != nil {
 		usageLog.ActualCost = 0
 		writeUsageLogBestEffort(ctx, s.usageLogRepo, usageLog, "service.openai_gateway")

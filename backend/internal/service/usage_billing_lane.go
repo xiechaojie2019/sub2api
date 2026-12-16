@@ -87,7 +87,7 @@ func newUsageBillingLaneCombiner(repo UsageBillingBatchRepository, maxBatch int)
 // Apply 结算一条计费命令：进入该用户的通道并等待结果，结果与直接调用底层 Apply 一致。
 // 缺少 request_id 的命令与 Stop 之后的命令直接调用底层 Apply。
 func (c *UsageBillingLaneCombiner) Apply(ctx context.Context, cmd *UsageBillingCommand) (*UsageBillingApplyResult, error) {
-	if cmd == nil || cmd.DailyFreeTokens != nil {
+	if cmd == nil || cmd.DailyFreeTokens != nil || cmd.GlobalFreeTokens != nil {
 		return c.repo.Apply(ctx, cmd)
 	}
 	cmd.Normalize()
@@ -132,6 +132,14 @@ func (c *UsageBillingLaneCombiner) GetDailyFreeTokenUsage(ctx context.Context, u
 		return 0, 0, ErrBillingServiceUnavailable
 	}
 	return repo.GetDailyFreeTokenUsage(ctx, userID, groupID, day)
+}
+
+func (c *UsageBillingLaneCombiner) GetGlobalDailyFreeTokenUsage(ctx context.Context, userID int64, model, day string) (int64, error) {
+	repo, ok := c.repo.(globalDailyFreeTokenStatusReader)
+	if !ok {
+		return 0, ErrBillingServiceUnavailable
+	}
+	return repo.GetGlobalDailyFreeTokenUsage(ctx, userID, model, day)
 }
 
 func (c *UsageBillingLaneCombiner) ReleaseDailyFreeTokens(ctx context.Context, id string, userID int64) error {

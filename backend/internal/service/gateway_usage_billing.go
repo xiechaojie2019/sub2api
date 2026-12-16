@@ -75,6 +75,7 @@ type usageLogBestEffortWriter interface {
 // postUsageBillingParams 统一扣费所需的参数
 type postUsageBillingParams struct {
 	DailyFreeTokens       *DailyFreeTokenSettlement
+	GlobalFreeTokens      *GlobalFreeTokenCharge
 	Cost                  *CostBreakdown
 	User                  *User
 	APIKey                *APIKey
@@ -326,6 +327,7 @@ func buildUsageBillingCommand(requestID string, usageLog *UsageLog, p *postUsage
 	}
 
 	cmd.DailyFreeTokens = p.DailyFreeTokens
+	cmd.GlobalFreeTokens = p.GlobalFreeTokens
 	if p.SimpleModeKeyRateLimitOnly {
 		if p.Cost.ActualCost > 0 && p.APIKey.HasRateLimits() {
 			cmd.APIKeyRateLimitCost = p.Cost.ActualCost
@@ -371,7 +373,7 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 		p.DeductionKey = balanceNotifyDeductionKey(cmd.APIKeyID, cmd.RequestID)
 	}
 	if cmd == nil || cmd.RequestID == "" || repo == nil {
-		if p.DailyFreeTokens != nil {
+		if p.DailyFreeTokens != nil || p.GlobalFreeTokens != nil {
 			return false, ErrBillingServiceUnavailable
 		}
 		if p.SimpleModeKeyRateLimitOnly {
@@ -393,6 +395,14 @@ func applyUsageBilling(ctx context.Context, requestID string, usageLog *UsageLog
 	if result == nil || !result.Applied {
 		deps.deferredService.ScheduleLastUsedUpdate(p.Account.ID)
 		return false, nil
+	}
+
+	if p.GlobalFreeTokens != nil {
+		if result.GlobalFreeTokens == nil {
+			return false, ErrBillingServiceUnavailable
+		}
+		p.Cost.ActualCost = result.GlobalFreeTokens.ActualCost
+		usageLog.ActualCost = result.GlobalFreeTokens.ActualCost
 	}
 
 	// Apply 可能在按用户合并的结算通道中排队，结算后的缓存同步使用独立的超时。
@@ -910,7 +920,12 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 	}
 
 	requestID := usageLog.RequestID
+	var globalFreeTokens *GlobalFreeTokenCharge
+	if !isCacheStorageOnlyResult(result) && result.ImageCount == 0 && result.AudioUsage == nil && result.SearchCount == 0 {
+		globalFreeTokens = s.settingService.globalFreeTokenCharge(ctx, s.cfg, usageLog, int64(usageLog.TotalTokens()), pricingAt)
+	}
 	_, billingErr := applyUsageBilling(ctx, requestID, usageLog, &postUsageBillingParams{
+		GlobalFreeTokens:           globalFreeTokens,
 		Cost:                       cost,
 		User:                       user,
 		APIKey:                     apiKey,
@@ -924,6 +939,10 @@ func (s *GatewayService) recordUsageCore(ctx context.Context, input *recordUsage
 		SimpleModeKeyRateLimitOnly: simpleModeKeyRateLimitOnly,
 	}, s.billingDeps(), s.usageBillingRepo)
 
+	if globalFreeTokens != nil {
+		// The billing transaction owns the usage row for allowance requests.
+		return billingErr
+	}
 	if billingErr != nil {
 		usageLog.ActualCost = 0
 		writeUsageLogBestEffort(ctx, s.usageLogRepo, usageLog, "service.gateway")

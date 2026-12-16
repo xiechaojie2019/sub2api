@@ -203,6 +203,10 @@ type SystemSettings struct {
 	// Backend Mode
 	BackendModeEnabled bool `json:"backend_mode_enabled"`
 
+	GlobalDailyFreeTokenEnabled bool   `json:"global_daily_free_token_enabled"`
+	GlobalDailyFreeTokenModel   string `json:"global_daily_free_token_model"`
+	GlobalDailyFreeTokenLimit   int64  `json:"global_daily_free_token_limit"`
+
 	// Gateway forwarding behavior
 	OpenAITTFTMode                         string `json:"openai_ttft_mode"`
 	EnableFingerprintUnification           bool   `json:"enable_fingerprint_unification"`

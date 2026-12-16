@@ -244,6 +244,10 @@ type UpdateSettingsRequest struct {
 	// Backend Mode
 	BackendModeEnabled bool `json:"backend_mode_enabled"`
 
+	GlobalDailyFreeTokenEnabled *bool   `json:"global_daily_free_token_enabled"`
+	GlobalDailyFreeTokenModel   *string `json:"global_daily_free_token_model"`
+	GlobalDailyFreeTokenLimit   *int64  `json:"global_daily_free_token_limit"`
+
 	// Gateway forwarding behavior
 	OpenAITTFTMode                         *string `json:"openai_ttft_mode"`
 	EnableFingerprintUnification           *bool   `json:"enable_fingerprint_unification"`
@@ -518,6 +522,23 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
+	}
+
+	freeTokenPolicy := previousSettings.GlobalDailyFreeTokenPolicy
+	if req.GlobalDailyFreeTokenEnabled != nil {
+		freeTokenPolicy.Enabled = *req.GlobalDailyFreeTokenEnabled
+	} else {
+		omitted[service.SettingKeyGlobalDailyFreeTokenEnabled] = struct{}{}
+	}
+	if req.GlobalDailyFreeTokenModel != nil {
+		freeTokenPolicy.Model = *req.GlobalDailyFreeTokenModel
+	} else {
+		omitted[service.SettingKeyGlobalDailyFreeTokenModel] = struct{}{}
+	}
+	if req.GlobalDailyFreeTokenLimit != nil {
+		freeTokenPolicy.DailyTokens = *req.GlobalDailyFreeTokenLimit
+	} else {
+		omitted[service.SettingKeyGlobalDailyFreeTokenLimit] = struct{}{}
 	}
 
 	// 两个安全开关的请求字段为指针：省略字段=保持现值，避免旧客户端/脚本
@@ -1732,6 +1753,7 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.OpsMetricsIntervalSeconds
 		}(),
+		GlobalDailyFreeTokenPolicy: freeTokenPolicy,
 		EnableFingerprintUnification: func() bool {
 			if req.EnableFingerprintUnification != nil {
 				return *req.EnableFingerprintUnification
@@ -2372,6 +2394,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 		MaxClaudeCodeVersion:                                   updatedSettings.MaxClaudeCodeVersion,
 		AllowUngroupedKeyScheduling:                            updatedSettings.AllowUngroupedKeyScheduling,
 		BackendModeEnabled:                                     updatedSettings.BackendModeEnabled,
+		GlobalDailyFreeTokenEnabled:                            updatedSettings.GlobalDailyFreeTokenPolicy.Enabled,
+		GlobalDailyFreeTokenModel:                              updatedSettings.GlobalDailyFreeTokenPolicy.Model,
+		GlobalDailyFreeTokenLimit:                              updatedSettings.GlobalDailyFreeTokenPolicy.DailyTokens,
 		EnableFingerprintUnification:                           updatedSettings.EnableFingerprintUnification,
 		EnableMetadataPassthrough:                              updatedSettings.EnableMetadataPassthrough,
 		EnableCCHSigning:                                       updatedSettings.EnableCCHSigning,

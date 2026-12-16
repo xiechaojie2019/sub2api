@@ -653,6 +653,10 @@ export interface SystemSettings {
   // 分组隔离
   allow_ungrouped_key_scheduling: boolean;
 
+  global_daily_free_token_enabled: boolean;
+  global_daily_free_token_model: string;
+  global_daily_free_token_limit: number;
+
   // Gateway forwarding behavior
   openai_ttft_mode: string;
   enable_fingerprint_unification: boolean;
@@ -988,6 +992,9 @@ export interface UpdateSettingsRequest {
   min_claude_code_version?: string;
   max_claude_code_version?: string;
   allow_ungrouped_key_scheduling?: boolean;
+  global_daily_free_token_enabled?: boolean;
+  global_daily_free_token_model?: string;
+  global_daily_free_token_limit?: number;
   openai_ttft_mode?: string;
   enable_fingerprint_unification?: boolean;
   enable_metadata_passthrough?: boolean;

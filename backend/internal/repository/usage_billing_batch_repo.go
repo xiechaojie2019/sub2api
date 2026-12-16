@@ -105,7 +105,7 @@ func validateUsageBillingBatch(cmds []*service.UsageBillingCommand) (int64, erro
 		if cmd == nil {
 			return 0, errUsageBillingBatchNilCommand
 		}
-		if cmd.DailyFreeTokens != nil {
+		if cmd.DailyFreeTokens != nil || cmd.GlobalFreeTokens != nil {
 			return 0, errors.New("free token settlements require individual billing")
 		}
 		cmd.Normalize()
