@@ -360,7 +360,9 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		if service.GetOpsCyberPolicy(c) != nil {
 			cyberBlockBodyChat = body
 		}
-		h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil, cyberBlockBodyChat, clientRequestedUsageFields(c, attemptPolicy.Mapping, reqModel, ""), service.HashUsageRequestPayload(body), freeCtx)
+		// 与 Responses 路径同一口径：cyber 命中且 forward 没带回部分 result 时，用量行由
+		// recordCyberPolicyIfMarked 写入并结算免费额度；带回部分 result 的错误走正常入账。
+		h.recordCyberPolicyIfMarked(c, apiKey, account, subscription, reqModel, err != nil && result == nil, cyberBlockBodyChat, clientRequestedUsageFields(c, attemptPolicy.Mapping, reqModel, ""), service.HashUsageRequestPayload(body), freeCtx)
 
 		forwardDurationMs := time.Since(forwardStart).Milliseconds()
 		upstreamLatencyMs, _ := getContextInt64(c, service.OpsUpstreamLatencyMsKey)
@@ -375,7 +377,8 @@ func (h *OpenAIGatewayHandler) ChatCompletions(c *gin.Context) {
 		// #5148 对齐：错误返回携带的部分 result（流中断前上游已计量的 usage）照常
 		// 入账；failover 错误恒定 result=nil，不会重复计费。
 		submitChatUsage := func(res *service.OpenAIForwardResult) {
-			if res == nil || (res.DailyFreeTokens != nil && err != nil && service.GetOpsCyberPolicy(c) != nil) {
+			// 免费额度已由 cyber 用量行结算过的请求不再入账，避免同一预留结算两次。
+			if res == nil || (res.DailyFreeTokens != nil && err != nil && res == result && service.GetOpsCyberPolicy(c) != nil) {
 				return
 			}
 			stampOpenAIRequestedReasoningEffort(res, c)
