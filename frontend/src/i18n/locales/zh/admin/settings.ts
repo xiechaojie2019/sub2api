@@ -639,6 +639,13 @@ export default {
         codexAddRow: '添加一条',
         codexRemoveRow: '删除',
       },
+      accountTest: {
+        title: '账号测试',
+        description: '控制后台账号连接测试的默认行为',
+        defaultPrompt: '默认测试提示词',
+        defaultPromptPlaceholder: '叮咚鸡',
+        defaultPromptHint: '文本类账号连接测试未填写提示词时使用；留空将恢复为「叮咚鸡」。',
+      },
       webSearchEmulation: {
         title: 'Web Search 模拟',
         description: '为不原生支持搜索的 Anthropic API Key 账号注入 web search 能力',

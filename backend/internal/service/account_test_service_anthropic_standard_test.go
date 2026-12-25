@@ -53,7 +53,7 @@ func TestClaudeAccountTestAPIKeyUsesStandardAPI(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			account := &Account{Platform: PlatformAnthropic, Type: AccountTypeAPIKey, Credentials: tt.credentials}
-			payload, err := createClaudeAccountTestPayload(account, "claude-fable-5-2")
+			payload, err := createClaudeAccountTestPayload(account, "claude-fable-5-2", "")
 			require.NoError(t, err)
 			require.Equal(t, "claude-fable-5-2", payload["model"])
 			require.Equal(t, true, payload["stream"])
@@ -92,7 +92,7 @@ func TestClaudeAccountTestThirdPartyRelayAPIKeyPreservesClaudeCode(t *testing.T)
 				Type:        AccountTypeAPIKey,
 				Credentials: map[string]any{"base_url": baseURL},
 			}
-			payload, err := createClaudeAccountTestPayload(account, "claude-sonnet-4-6")
+			payload, err := createClaudeAccountTestPayload(account, "claude-sonnet-4-6", "")
 			require.NoError(t, err)
 			require.Contains(t, payload, "metadata")
 			require.Contains(t, payload, "system")
@@ -121,7 +121,7 @@ func TestClaudeAccountTestThirdPartyRelayAPIKeyPreservesClaudeCode(t *testing.T)
 
 func TestClaudeAccountTestOAuthPreservesClaudeCode(t *testing.T) {
 	account := &Account{Platform: PlatformAnthropic, Type: AccountTypeOAuth}
-	payload, err := createClaudeAccountTestPayload(account, "claude-fable-5-2")
+	payload, err := createClaudeAccountTestPayload(account, "claude-fable-5-2", "")
 	require.NoError(t, err)
 	require.Contains(t, payload, "metadata")
 	require.Contains(t, payload, "system")

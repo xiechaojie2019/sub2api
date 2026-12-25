@@ -397,6 +397,26 @@ func (s *SettingService) GetAllSettings(ctx context.Context) (*SystemSettings, e
 	return s.parseSettings(settings), nil
 }
 
+// normalizeAccountTestDefaultPrompt 归一化账号测试默认提示词，空值回退到内置默认值。
+func normalizeAccountTestDefaultPrompt(prompt string) string {
+	if trimmed := strings.TrimSpace(prompt); trimmed != "" {
+		return trimmed
+	}
+	return DefaultAccountTestPrompt
+}
+
+// GetAccountTestDefaultPrompt 返回账号测试的默认文本提示词。
+func (s *SettingService) GetAccountTestDefaultPrompt(ctx context.Context) string {
+	if s == nil || s.settingRepo == nil {
+		return DefaultAccountTestPrompt
+	}
+	value, err := s.settingRepo.GetValue(ctx, SettingKeyAccountTestDefaultPrompt)
+	if err != nil {
+		return DefaultAccountTestPrompt
+	}
+	return normalizeAccountTestDefaultPrompt(value)
+}
+
 // SetOnUpdateCallback sets a callback function to be called when settings are updated
 // This is used for cache invalidation (e.g., HTML cache in frontend server)
 func (s *SettingService) SetOnUpdateCallback(callback func()) {

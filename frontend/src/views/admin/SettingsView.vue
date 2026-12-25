@@ -5963,6 +5963,43 @@
             </div>
           </div>
 
+          <!-- Account Testing -->
+          <div class="card">
+            <div
+              class="border-b border-gray-100 px-6 py-4 dark:border-dark-700"
+            >
+              <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+                {{ t("admin.settings.accountTest.title") }}
+              </h2>
+              <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                {{ t("admin.settings.accountTest.description") }}
+              </p>
+            </div>
+            <div class="space-y-5 p-6">
+              <div>
+                <label
+                  for="account-test-default-prompt"
+                  class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300"
+                >
+                  {{ t("admin.settings.accountTest.defaultPrompt") }}
+                </label>
+                <input
+                  id="account-test-default-prompt"
+                  v-model="form.account_test_default_prompt"
+                  type="text"
+                  class="input w-full"
+                  data-testid="account-test-default-prompt"
+                  :placeholder="
+                    t('admin.settings.accountTest.defaultPromptPlaceholder')
+                  "
+                />
+                <p class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t("admin.settings.accountTest.defaultPromptHint") }}
+                </p>
+              </div>
+            </div>
+          </div>
+
           <!-- Web Search Emulation -->
           <div class="card">
             <div
@@ -10114,6 +10151,7 @@ const form = reactive<SettingsForm>({
   openai_ttft_mode: "semantic",
   enable_fingerprint_unification: true,
   enable_metadata_passthrough: false,
+  account_test_default_prompt: "叮咚鸡",
   enable_cch_signing: false,
   enable_claude_oauth_system_prompt_injection: true,
   claude_oauth_system_prompt: "",
@@ -11782,6 +11820,8 @@ async function saveSettings() {
         form.openai_ttft_mode === "visible" ? "visible" : "semantic",
       enable_fingerprint_unification: form.enable_fingerprint_unification,
       enable_metadata_passthrough: form.enable_metadata_passthrough,
+      account_test_default_prompt:
+        form.account_test_default_prompt?.trim() || "叮咚鸡",
       enable_cch_signing: form.enable_cch_signing,
       enable_claude_oauth_system_prompt_injection:
         form.enable_claude_oauth_system_prompt_injection,

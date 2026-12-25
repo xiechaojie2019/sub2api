@@ -239,6 +239,8 @@ func (s *SettingService) InitializeDefaultSettings(ctx context.Context) error {
 		SettingKeyGlobalDailyFreeTokenModel:   "",
 		SettingKeyGlobalDailyFreeTokenLimit:   "0",
 
+		SettingKeyAccountTestDefaultPrompt: DefaultAccountTestPrompt,
+
 		// 分组隔离（默认不允许未分组 Key 调度）
 		SettingKeyAllowUngroupedKeyScheduling:                        "false",
 		SettingKeyOpenAILowUpstreamRatePriorityEnabled:               "false",
@@ -889,6 +891,7 @@ func (s *SettingService) parseSettings(settings map[string]string) *SystemSettin
 		result.EnableFingerprintUnification = true // default: enabled (current behavior)
 	}
 	result.EnableMetadataPassthrough = settings[SettingKeyEnableMetadataPassthrough] == "true"
+	result.AccountTestDefaultPrompt = normalizeAccountTestDefaultPrompt(settings[SettingKeyAccountTestDefaultPrompt])
 	result.EnableCCHSigning = settings[SettingKeyEnableCCHSigning] == "true"
 	if v, ok := settings[SettingKeyEnableClaudeOAuthSystemPromptInjection]; ok && v != "" {
 		result.EnableClaudeOAuthSystemPromptInjection = v == "true"

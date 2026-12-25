@@ -473,6 +473,9 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.EnableMetadataPassthrough != after.EnableMetadataPassthrough {
 		changed = append(changed, "enable_metadata_passthrough")
 	}
+	if before.AccountTestDefaultPrompt != after.AccountTestDefaultPrompt {
+		changed = append(changed, service.SettingKeyAccountTestDefaultPrompt)
+	}
 	if before.EnableCCHSigning != after.EnableCCHSigning {
 		changed = append(changed, "enable_cch_signing")
 	}

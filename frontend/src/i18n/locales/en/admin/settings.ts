@@ -646,6 +646,13 @@ export default {
         codexAddRow: "Add entry",
         codexRemoveRow: "Remove",
       },
+      accountTest: {
+        title: "Account Testing",
+        description: "Control default behavior for admin account connectivity tests",
+        defaultPrompt: "Default test prompt",
+        defaultPromptPlaceholder: "叮咚鸡",
+        defaultPromptHint: "Used by text account connectivity tests when no prompt is entered. Leave empty to restore \"叮咚鸡\".",
+      },
       webSearchEmulation: {
         title: 'Web Search Emulation',
         description: 'Inject web search capability for Anthropic API Key accounts that don\'t natively support it',

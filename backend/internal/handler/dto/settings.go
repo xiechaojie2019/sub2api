@@ -211,6 +211,7 @@ type SystemSettings struct {
 	OpenAITTFTMode                         string `json:"openai_ttft_mode"`
 	EnableFingerprintUnification           bool   `json:"enable_fingerprint_unification"`
 	EnableMetadataPassthrough              bool   `json:"enable_metadata_passthrough"`
+	AccountTestDefaultPrompt               string `json:"account_test_default_prompt"`
 	EnableCCHSigning                       bool   `json:"enable_cch_signing"`
 	EnableClaudeOAuthSystemPromptInjection bool   `json:"enable_claude_oauth_system_prompt_injection"`
 	ClaudeOAuthSystemPrompt                string `json:"claude_oauth_system_prompt"`
