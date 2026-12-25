@@ -567,13 +567,21 @@ func grokQuotaProbeModel() string {
 }
 
 func buildGrokQuotaProbeBody(model string) ([]byte, error) {
+	return buildGrokResponsesProbeBody(model, grokQuotaProbeInput)
+}
+
+func buildGrokResponsesProbeBody(model, input string) ([]byte, error) {
 	model = strings.TrimSpace(model)
 	if model == "" {
 		model = grokQuotaDefaultModel
 	}
+	input = strings.TrimSpace(input)
+	if input == "" {
+		input = grokQuotaProbeInput
+	}
 	return json.Marshal(map[string]any{
 		"model":  model,
-		"input":  grokQuotaProbeInput,
+		"input":  input,
 		"stream": true,
 	})
 }

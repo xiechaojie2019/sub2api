@@ -189,7 +189,7 @@
           {{
             supportsImageTest
               ? t('admin.accounts.imageTestMode')
-              : t('admin.accounts.testPrompt')
+              : t('admin.accounts.testPrompt', { prompt: defaultTestPrompt })
           }}
         </span>
       </div>
@@ -283,6 +283,8 @@ const errorMessage = ref('')
 const availableModels = ref<ClaudeModel[]>([])
 const selectedModelId = ref('')
 const testPrompt = ref('')
+const DEFAULT_ACCOUNT_TEST_PROMPT = '叮咚鸡'
+const defaultTestPrompt = ref(DEFAULT_ACCOUNT_TEST_PROMPT)
 const loadingModels = ref(false)
 let abortController: AbortController | null = null
 const generatedImages = ref<PreviewImage[]>([])
@@ -320,6 +322,19 @@ const sortTestModels = (models: ClaudeModel[]) => {
   })
 }
 
+const loadDefaultTestPrompt = async () => {
+  try {
+    const settings = await adminAPI.settings.getSettings()
+    const configured =
+      typeof settings?.account_test_default_prompt === 'string'
+        ? settings.account_test_default_prompt.trim()
+        : ''
+    defaultTestPrompt.value = configured || DEFAULT_ACCOUNT_TEST_PROMPT
+  } catch {
+    defaultTestPrompt.value = DEFAULT_ACCOUNT_TEST_PROMPT
+  }
+}
+
 // Load available models when modal opens
 watch(
   () => props.show,
@@ -328,7 +343,7 @@ watch(
       testPrompt.value = ''
       testMode.value = 'default'
       resetState()
-      await loadAvailableModels()
+      await Promise.all([loadAvailableModels(), loadDefaultTestPrompt()])
     } else {
       abortStream()
     }
@@ -499,8 +514,10 @@ const handleEvent = (event: {
       }
       addLine(
         supportsImageTest.value
-            ? t('admin.accounts.sendingImageRequest')
-            : t('admin.accounts.sendingTestMessage'),
+          ? t('admin.accounts.sendingImageRequest')
+          : t('admin.accounts.sendingTestMessage', {
+              prompt: defaultTestPrompt.value,
+            }),
         'text-gray-400'
       )
       addLine('', 'text-gray-300')

@@ -407,6 +407,8 @@ const errorMessage = ref('')
 const availableModels = ref<ClaudeModel[]>([])
 const selectedModelId = ref('')
 const testPrompt = ref('')
+const DEFAULT_ACCOUNT_TEST_PROMPT = '叮咚鸡'
+const defaultTestPrompt = ref(DEFAULT_ACCOUNT_TEST_PROMPT)
 const loadingModels = ref(false)
 let abortController: AbortController | null = null
 const generatedImages = ref<PreviewMedia[]>([])
@@ -670,7 +672,10 @@ const testModeSummary = computed(() => {
     }
   }
   if (supportsImageTest.value) return t('admin.accounts.imageTestMode')
-  return t('admin.accounts.testPrompt')
+  if (isOpenAIAccount.value && testMode.value === 'compact') {
+    return t('admin.accounts.openai.testModeCompact')
+  }
+  return t('admin.accounts.testPrompt', { prompt: defaultTestPrompt.value })
 })
 
 const canStartTest = computed(() => {
@@ -701,6 +706,19 @@ const sortTestModels = (models: ClaudeModel[]) => {
 }
 
 // Load available models when modal opens
+const loadDefaultTestPrompt = async () => {
+  try {
+    const settings = await adminAPI.settings.getSettings()
+    const configured =
+      typeof settings?.account_test_default_prompt === 'string'
+        ? settings.account_test_default_prompt.trim()
+        : ''
+    defaultTestPrompt.value = configured || DEFAULT_ACCOUNT_TEST_PROMPT
+  } catch {
+    defaultTestPrompt.value = DEFAULT_ACCOUNT_TEST_PROMPT
+  }
+}
+
 const applyDefaultPromptForMode = () => {
   if (!supportsPromptInput.value) return
   if (testPrompt.value.trim()) return
@@ -741,7 +759,7 @@ watch(
       testMode.value = 'default'
       grokTestMode.value = 'text'
       resetState()
-      await loadAvailableModels()
+      await Promise.all([loadAvailableModels(), loadDefaultTestPrompt()])
       if (isGrokAccount.value) {
         pickDefaultModelForMode()
         applyDefaultPromptForMode()
@@ -969,10 +987,16 @@ const handleEvent = (event: {
                     ? t('admin.accounts.grok.sendingSTTRequest')
                     : grokTestMode.value === 'realtime'
                       ? t('admin.accounts.grok.sendingRealtimeRequest')
-                      : t('admin.accounts.sendingTestMessage')
-          : supportsImageTest.value
-            ? t('admin.accounts.sendingImageRequest')
-            : t('admin.accounts.sendingTestMessage'),
+                      : t('admin.accounts.sendingTestMessage', {
+                          prompt: defaultTestPrompt.value,
+                        })
+          : isOpenAIAccount.value && testMode.value === 'compact'
+            ? t('admin.accounts.sendingCompactRequest')
+            : supportsImageTest.value
+              ? t('admin.accounts.sendingImageRequest')
+              : t('admin.accounts.sendingTestMessage', {
+                  prompt: defaultTestPrompt.value,
+                }),
         'text-gray-400'
       )
       addLine('', 'text-gray-300')

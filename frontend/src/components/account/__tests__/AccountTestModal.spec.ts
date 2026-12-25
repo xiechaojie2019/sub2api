@@ -3,14 +3,18 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent } from 'vue'
 import AccountTestModal from '../AccountTestModal.vue'
 
-const { getAvailableModelsMock } = vi.hoisted(() => ({
-  getAvailableModelsMock: vi.fn()
+const { getAvailableModelsMock, getSettingsMock } = vi.hoisted(() => ({
+  getAvailableModelsMock: vi.fn(),
+  getSettingsMock: vi.fn()
 }))
 
 vi.mock('@/api/admin', () => ({
   adminAPI: {
     accounts: {
       getAvailableModels: getAvailableModelsMock
+    },
+    settings: {
+      getSettings: getSettingsMock
     }
   }
 }))
@@ -99,6 +103,8 @@ describe('AccountTestModal', () => {
 
   beforeEach(() => {
     getAvailableModelsMock.mockReset()
+    getSettingsMock.mockReset()
+    getSettingsMock.mockResolvedValue({ account_test_default_prompt: '叮咚鸡' })
     getAvailableModelsMock.mockResolvedValue([
       { id: 'gpt-5.4', display_name: 'GPT-5.4' }
     ])

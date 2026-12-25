@@ -2,8 +2,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AccountTestModal from '../AccountTestModal.vue'
 
-const { getAvailableModels, copyToClipboard } = vi.hoisted(() => ({
+const { getAvailableModels, getSettings, copyToClipboard } = vi.hoisted(() => ({
   getAvailableModels: vi.fn(),
+  getSettings: vi.fn(),
   copyToClipboard: vi.fn()
 }))
 
@@ -11,6 +12,9 @@ vi.mock('@/api/admin', () => ({
   adminAPI: {
     accounts: {
       getAvailableModels
+    },
+    settings: {
+      getSettings
     }
   }
 }))
@@ -32,6 +36,9 @@ vi.mock('vue-i18n', async () => {
       t: (key: string, params?: Record<string, string | number>) => {
         if (key === 'admin.accounts.imageReceived' && params?.count) {
           return `received-${params.count}`
+        }
+        if (key === 'admin.accounts.testPrompt') {
+          return `提示词："${params?.prompt ?? ''}"`
         }
         if (key === 'admin.accounts.imagePreviewAlt' && params?.index) {
           return `test-image-${params.index}`
@@ -91,6 +98,8 @@ function mountModal(account: Record<string, unknown> = {
 
 describe('AccountTestModal', () => {
   beforeEach(() => {
+    getSettings.mockReset()
+    getSettings.mockResolvedValue({ account_test_default_prompt: '叮咚鸡' })
     getAvailableModels.mockResolvedValue([
       { id: 'gemini-2.0-flash', display_name: 'Gemini 2.0 Flash' },
       { id: 'gemini-2.5-flash-image', display_name: 'Gemini 2.5 Flash Image' },
@@ -146,6 +155,21 @@ describe('AccountTestModal', () => {
     const preview = wrapper.find('img[alt="test-image-1"]')
     expect(preview.exists()).toBe(true)
     expect(preview.attributes('src')).toBe('data:image/png;base64,QUJD')
+  })
+
+  it('界面显示后台设置的默认测试提示词', async () => {
+    getSettings.mockResolvedValue({ account_test_default_prompt: '自定义提示词' })
+    const wrapper = mountModal({
+      id: 43,
+      name: 'OpenAI OAuth',
+      platform: 'openai',
+      type: 'oauth',
+      status: 'active'
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('提示词："自定义提示词"')
   })
 
   it('grok 账号测试默认选择 Grok 模型', async () => {
